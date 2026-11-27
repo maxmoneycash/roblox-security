@@ -25,7 +25,9 @@ Then walk the list — the auditor finds patterns, but the judgment calls are yo
 - [ ] Sensitive remotes (admin, moderation, economy, team) **authorize the
       caller** separately from validating the arguments — and scope the target.
 - [ ] The caller's identity is the engine-supplied `player`, never a client-sent
-      `userId`.
+      `userId`; permissions are gated on the stable `UserId`, not `.Name`. `AE010`
+- [ ] No outbound `HttpService` request is built from untrusted input; URLs are
+      literal or allowlisted. `AE009`
 - [ ] No "god remote" that takes an action name + arbitrary payload. One remote per
       action, each tightly typed.
 - [ ] `RemoteFunction`s never block server logic on a client return; rejected calls
@@ -63,6 +65,8 @@ Then walk the list — the auditor finds patterns, but the judgment calls are yo
       trusting the client's reported position.
 - [ ] Legitimate teleports/pads suppress the teleport check (`allowTeleport`) so
       they don't false-positive.
+- [ ] `SetNetworkOwner` is only handed to a client for parts whose exact position
+      doesn't affect the outcome; gameplay-critical parts stay server-owned. `AE011`
 
 ## Supply chain ([ch. 7](handbook/07-scams-and-social-engineering.md))
 

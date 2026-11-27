@@ -16,10 +16,12 @@ import audit  # noqa: E402
 EXAMPLES = os.path.join(HERE, "examples")
 
 failures = 0
+ran = 0
 
 
 def check(name: str, cond: bool) -> None:
-    global failures
+    global failures, ran
+    ran += 1
     if not cond:
         failures += 1
         print(f"  NOT OK - {name}")
@@ -66,12 +68,19 @@ def main() -> int:
     check("xml flags server remote (AE001)", "AE001" in xml_rules)
     check("xml flags client currency (AE003)", "AE003" in xml_rules)
 
+    # New rules: HttpService dynamic URL, name-based authz, SetNetworkOwner to client.
+    nh = rules_for(findings, "NetAndHttp.server.luau")
+    check("AE009 dynamic HttpService URL", "AE009" in nh)
+    check("AE010 authorize by username", "AE010" in nh)
+    check("AE011 SetNetworkOwner to a client", "AE011" in nh)
+    nh_findings = [f for f in findings if "NetAndHttp" in f.path]
+    check("safe literal URL and nil owner are NOT flagged (exactly 3)", len(nh_findings) == 3)
+
     # fail-on behavior: default HIGH should trip on these fixtures.
     worst = max((f.severity for f in findings), default=audit.Severity.INFO)
     check("worst finding is >= HIGH", worst >= audit.Severity.HIGH)
 
-    total = 16
-    print(f"\ngame-auditor tests: {total - failures} passed, {failures} failed")
+    print(f"\ngame-auditor tests: {ran - failures} passed, {failures} failed")
     return 1 if failures else 0
 
 

@@ -247,6 +247,7 @@ HANDBOOK = {
     "economy": "docs/handbook/04-economy-and-duping.md",
     "taxonomy": "docs/handbook/01-exploit-taxonomy.md",
     "detect": "docs/handbook/06-detection-and-response.md",
+    "ownership": "docs/handbook/00-threat-model.md",
 }
 
 # Tokens that indicate an argument is being validated near a remote handler.
@@ -273,6 +274,9 @@ SECRET = re.compile(
 CURRENCY_WRITE = re.compile(
     r"(?i)(leaderstats|\b(cash|coins?|money|gems?|robux|points?|gold|credits?)\b)[^\n]{0,40}\.Value\s*="
 )
+HTTP_CALL = re.compile(r":(GetAsync|PostAsync|RequestAsync)\s*\(\s*(['\"]?)")
+NAME_AUTH = re.compile(r"\.Name\s*(==|~=)\s*['\"]")
+NET_OWNER = re.compile(r":SetNetworkOwner\s*\(\s*([^)\s,]*)")
 
 
 def lines_of(source: str) -> list[str]:
@@ -480,6 +484,89 @@ def rule_secret(script: Script) -> list[Finding]:
     return findings
 
 
+def rule_http_dynamic_url(script: Script) -> list[Finding]:
+    findings = []
+    for i, line in enumerate(script.source.splitlines(), start=1):
+        if _is_comment(line):
+            continue
+        m = HTTP_CALL.search(line)
+        if not m:
+            continue
+        # A quoted first argument is a literal URL — fine. Anything else means the
+        # URL is built from a variable/expression that could carry untrusted input.
+        if m.group(2) in ("'", '"'):
+            continue
+        findings.append(
+            Finding(
+                rule="AE009",
+                severity=Severity.MEDIUM,
+                path=script.path,
+                line=i,
+                message=(
+                    "HttpService request with a non-literal URL. If any part of that URL "
+                    "comes from players, remotes, or stored data, validate and allowlist it "
+                    "— never build an outbound request from untrusted input."
+                ),
+                handbook=HANDBOOK["remotes"],
+                snippet=line.strip(),
+            )
+        )
+    return findings
+
+
+def rule_name_authorization(script: Script) -> list[Finding]:
+    if script.context not in (SERVER, MODULE, UNKNOWN):
+        return []
+    findings = []
+    for i, line in iter_matches(NAME_AUTH, script.source):
+        findings.append(
+            Finding(
+                rule="AE010",
+                severity=Severity.MEDIUM,
+                path=script.path,
+                line=i,
+                message=(
+                    "Authorization appears to compare a username (.Name). Usernames can be "
+                    "changed and later reused by someone else; gate permissions on the stable "
+                    "UserId, not the name."
+                ),
+                handbook=HANDBOOK["remotes"],
+                snippet=line,
+            )
+        )
+    return findings
+
+
+def rule_network_owner(script: Script) -> list[Finding]:
+    findings = []
+    for i, line in enumerate(script.source.splitlines(), start=1):
+        if _is_comment(line):
+            continue
+        m = NET_OWNER.search(line)
+        if not m:
+            continue
+        arg = m.group(1).strip()
+        # nil = server keeps authority (the safe direction). Empty/unclear: skip.
+        if arg in ("", "nil"):
+            continue
+        findings.append(
+            Finding(
+                rule="AE011",
+                severity=Severity.MEDIUM,
+                path=script.path,
+                line=i,
+                message=(
+                    "SetNetworkOwner() hands a client physics authority over this part. That "
+                    "client's reported position/velocity can no longer be trusted for gameplay "
+                    "— keep server authority (nil) for anything that affects the outcome."
+                ),
+                handbook=HANDBOOK["ownership"],
+                snippet=line.strip(),
+            )
+        )
+    return findings
+
+
 RULES: list[Callable[[Script], list[Finding]]] = [
     rule_unvalidated_remote,
     rule_client_currency,
@@ -488,6 +575,9 @@ RULES: list[Callable[[Script], list[Finding]]] = [
     rule_localplayer_on_server,
     rule_filtering_off,
     rule_secret,
+    rule_http_dynamic_url,
+    rule_name_authorization,
+    rule_network_owner,
 ]
 
 

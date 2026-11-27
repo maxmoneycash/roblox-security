@@ -55,6 +55,9 @@ script it's a red flag. Context-free grep tools get this wrong constantly.
 | **AE006** | medium | `LocalPlayer` / input API referenced in a **server** script. |
 | **AE007** | critical | `FilteringEnabled = false` — the security model turned off. |
 | **AE008** | high/critical | Possible hard-coded secret/credential in source (critical if client-side). |
+| **AE009** | medium | `HttpService` request to a **non-literal URL** (built from a variable/expression that could carry untrusted input). |
+| **AE010** | medium | Authorization by **username** (`.Name == "…"`) instead of the stable `UserId`. |
+| **AE011** | medium | `SetNetworkOwner(<player>)` — hands a client physics authority over a part (`nil` keeps server authority). |
 
 Each finding prints the file, line, a short explanation, and a `fix:` pointer into
 [`docs/handbook/`](../../docs/handbook/).

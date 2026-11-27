@@ -85,7 +85,8 @@ aegis:guardEvent(Remotes.BuyItem, {
 A zero-dependency Python CLI that reads your Rojo source tree *or* a `.rbxlx` place
 file and flags the vuln classes that actually sink games — unvalidated remotes
 reaching currency, client-trusted balances, `loadstring`, backdoored
-`require(assetId)`, committed secrets — each linked to the handbook fix.
+`require(assetId)`, committed secrets, dynamic `HttpService` URLs, name-based auth,
+client network ownership. **11 rules (AE001–AE011)**, each linked to the handbook fix.
 
 ```console
 $ python3 tools/game-auditor/audit.py ./src
