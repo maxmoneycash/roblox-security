@@ -1,0 +1,7 @@
+{
+	"name": "Aegis",
+	"tree": {
+		"$className": "ModuleScript",
+		"$path": "src"
+	}
+}

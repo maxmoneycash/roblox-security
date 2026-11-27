@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: game-auditor tests
+        run: python3 tools/game-auditor/test_audit.py
+
+      # Luau CLI from the official release — runs the dependency-free Aegis tests
+      # with no Roblox install required.
+      - name: Install Luau
+        run: |
+          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/latest/download/luau-ubuntu.zip
+          unzip -o luau.zip
+          chmod +x luau
+
+      - name: Aegis unit tests
+        run: ./luau aegis/tests/spec.luau
+
+      # Ensure the library still builds into a drag-in model.
+      - name: Install Rojo
+        run: |
+          curl -sSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
+          unzip -o rojo.zip
+          chmod +x rojo
+
+      - name: Build Aegis.rbxm
+        run: ./rojo build aegis/default.project.json -o Aegis.rbxm

@@ -1,0 +1,8 @@
+std = "roblox"
+
+# Aegis is a server-authority library: we intentionally read instance state and
+# connect to engine signals. These lints are tuned for that, not relaxed blindly.
+[lints]
+global_usage = "allow"      # we reference `game`, `shared` guard flags deliberately
+multiple_statements = "warn"
+unused_variable = "warn"

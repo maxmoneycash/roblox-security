@@ -1,0 +1,40 @@
+# Rojo / Roblox build output
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+
+# ...but the auditor's test fixtures are source, not build output.
+!tools/game-auditor/examples/*.rbxlx
+!tools/game-auditor/examples/*.rbxmx
+
+# Wally
+/Packages
+/ServerPackages
+/DevPackages
+wally.lock
+
+# Tooling
+/.lune
+/bin
+*.log
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Python (auditor)
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+
+# Secrets — never commit these
+.secrets/
+*.key
+.env

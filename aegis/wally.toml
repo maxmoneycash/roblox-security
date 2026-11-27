@@ -1,0 +1,19 @@
+[package]
+name = "maxmoneycash/aegis"
+description = "Server-authority anti-exploit toolkit for Roblox: validated remotes, movement sanity, detection pipeline."
+version = "0.1.0"
+license = "MIT"
+authors = ["Max Mohammadi"]
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+exclude = ["**"]
+include = [
+	"src",
+	"src/**",
+	"default.project.json",
+	"wally.toml",
+	"README.md",
+]
+
+[dependencies]
+# Aegis has zero runtime dependencies by design: nothing to audit but our own code.
