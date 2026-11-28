@@ -1,0 +1,66 @@
+name: "Roblox game-auditor"
+description: "Static security audit for Roblox experiences: finds unvalidated remote arguments, backdoor signatures, secrets, and check-then-act races."
+author: "Max Mohammadi"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  path:
+    description: "What to scan: a Rojo source folder, or a .rbxl/.rbxlx/.rbxm/.rbxmx file."
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail the job if a finding at or above this severity remains (info, low, medium, high, critical)."
+    required: false
+    default: "high"
+  min-severity:
+    description: "Hide findings below this severity."
+    required: false
+    default: "low"
+  baseline:
+    description: "Optional baseline file of accepted findings (created with --write-baseline)."
+    required: false
+    default: ""
+  upload-sarif:
+    description: "Upload results to GitHub code scanning so findings annotate pull requests."
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.x"
+
+    - name: Audit (SARIF)
+      if: inputs.upload-sarif == 'true'
+      shell: bash
+      env:
+        AUDIT_PATH: ${{ inputs.path }}
+        AUDIT_MIN: ${{ inputs.min-severity }}
+        AUDIT_BASELINE: ${{ inputs.baseline }}
+      run: |
+        args=("$AUDIT_PATH" --format sarif -o game-auditor.sarif --min-severity "$AUDIT_MIN")
+        if [ -n "$AUDIT_BASELINE" ]; then args+=(--baseline "$AUDIT_BASELINE"); fi
+        python3 "$GITHUB_ACTION_PATH/tools/game-auditor/audit.py" "${args[@]}" || true
+
+    - name: Upload to code scanning
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: game-auditor.sarif
+        category: game-auditor
+
+    - name: Audit (report and gate)
+      shell: bash
+      env:
+        AUDIT_PATH: ${{ inputs.path }}
+        AUDIT_MIN: ${{ inputs.min-severity }}
+        AUDIT_FAIL: ${{ inputs.fail-on }}
+        AUDIT_BASELINE: ${{ inputs.baseline }}
+      run: |
+        args=("$AUDIT_PATH" --surface --no-color --min-severity "$AUDIT_MIN" --fail-on "$AUDIT_FAIL")
+        if [ -n "$AUDIT_BASELINE" ]; then args+=(--baseline "$AUDIT_BASELINE"); fi
+        python3 "$GITHUB_ACTION_PATH/tools/game-auditor/audit.py" "${args[@]}"

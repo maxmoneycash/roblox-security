@@ -7,7 +7,7 @@ to the chapter that explains it; `AExxx` tags are
 Run the auditor first to get a head start:
 
 ```sh
-python3 tools/game-auditor/audit.py /path/to/your/src
+python3 tools/game-auditor/audit.py MyGame.rbxl --surface
 ```
 
 Then walk the list — the auditor finds patterns, but the judgment calls are yours.
@@ -20,7 +20,7 @@ Then walk the list — the auditor finds patterns, but the judgment calls are yo
       ranges, and arity before using them. `AE001` `AE002`
 - [ ] No handler trusts a client-sent **amount, price, or balance** — the server
       computes these. [ch. 4](handbook/04-economy-and-duping.md) `AE001`
-- [ ] Numbers are checked for `NaN`/`inf`, not just `> 0` / `< max`.
+- [ ] Numbers are checked for `NaN`/`inf`, not just `> 0` / `< max`. `AE012`
 - [ ] Every remote is **rate-limited** per player. Floods are dropped and logged.
 - [ ] Sensitive remotes (admin, moderation, economy, team) **authorize the
       caller** separately from validating the arguments — and scope the target.
@@ -31,7 +31,11 @@ Then walk the list — the auditor finds patterns, but the judgment calls are yo
 - [ ] No "god remote" that takes an action name + arbitrary payload. One remote per
       action, each tightly typed.
 - [ ] `RemoteFunction`s never block server logic on a client return; rejected calls
-      return a safe, generic value and leak no server-only data.
+      return a safe, generic value and leak no server-only data. `AE021`
+- [ ] No handler acts on an Instance or a player the client named without checking
+      that the caller owns or may affect it. `AE013` `AE014`
+- [ ] No client number is a loop bound, allocation size, or wait duration without
+      an upper limit. `AE015`
 
 ## Client / server trust ([ch. 2](handbook/02-client-server-trust.md))
 
@@ -46,7 +50,7 @@ Then walk the list — the auditor finds patterns, but the judgment calls are yo
 ## Economy & persistence ([ch. 4](handbook/04-economy-and-duping.md))
 
 - [ ] No **yield between a check and the mutation it guards** (the re-entrancy dupe),
-      or the balance is re-validated after the yield.
+      or the balance is re-validated after the yield. `AE020`
 - [ ] Trades are atomic: all four mutations commit together or none do.
 - [ ] `UpdateAsync` (not `SetAsync`) for mutable valuable data.
 - [ ] **Session locking** prevents the same profile being written by two servers /

@@ -1,36 +1,141 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="roblox-security — defensive security toolkit & handbook for Roblox creators" width="100%">
+  <img src="assets/banner.svg" alt="roblox-security: security tooling for Roblox creators" width="100%">
 </p>
 
 <p align="center">
   <a href="https://github.com/maxmoneycash/roblox-security/actions/workflows/ci.yml"><img src="https://github.com/maxmoneycash/roblox-security/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-87%20passing-3FB950" alt="tests">
+  <img src="https://img.shields.io/badge/tests-142%20passing-3FB950" alt="tests">
   <img src="https://img.shields.io/badge/dependencies-0-FF5A4D" alt="zero dependencies">
   <img src="https://img.shields.io/badge/license-MIT-2D7FF9" alt="MIT">
   <img src="https://img.shields.io/badge/scope-defensive%20only-FF5A4D" alt="defensive only">
 </p>
 
 <p align="center">
-  <b>A server-authority anti-exploit library, a static auditor, and a handbook that explains the engine instead of reciting folklore.</b><br>
-  <sub>For securing the Roblox experiences you <i>own</i>.</sub>
+  <b>Find out what an exploiter can do to your Roblox game, from the place file you already have.</b>
 </p>
 
 ---
 
-Most Roblox "anti-exploit" projects ship a `LocalScript` that checks `WalkSpeed` and
-kicks you. That code runs **on the attacker's computer** — they read it, disable it,
-and tune right under its thresholds, and it leaks your detection logic while it's at
-it. It's security theater, and it's the single most common reason a game *feels*
-protected while an exploiter quietly drains it through a remote nobody validated.
+## Scan your game in one command
 
-This repo is the opposite bet. One idea, applied everywhere:
+```sh
+git clone https://github.com/maxmoneycash/roblox-security
+python3 roblox-security/tools/game-auditor/audit.py MyGame.rbxl
+```
 
-> ### The client is an input device, not a source of truth.
-> Your server is the only thing you control, so that's where the security lives.
+No Rojo, no Studio plugin, no account, no dependencies. It reads the binary `.rbxl`
+Studio saves, finds every remote a client can fire, and follows each
+client-controlled argument to whatever it reaches:
 
-### How a request should actually flow
+```console
+CRITICAL AE001  Unvalidated remote argument reaches a sensitive sink
+  ServerScriptService/Game/calls:8   remote: Claim   argument: amount
+      8 |  player.leaderstats.Gems.Value += amount
+  Client-controlled `amount` flows into `player.leaderstats.Gems.Value += ...` and nothing
+  validates it first. The client decides this value. (Reached from the `Claim` remote through
+  `grant()` at ServerScriptService/Game/calls:11.)
 
-Every bug in the [handbook](docs/handbook/) is a place this diagram was skipped.
+MEDIUM   AE012  Numeric guard does not reject NaN
+  ServerScriptService/Game/economy:20   remote: Buy   argument: qty
+     19 |  if typeof(qty) ~= "number" or qty <= 0 or qty > 99 then return end   <-- this guard does not reject NaN
+     20 |  player.leaderstats.Coins.Value -= item.Price * qty
+  `qty` passes the range check on line 19 when it is NaN (every comparison with NaN is false,
+  so a reject-style guard lets it through), then is used in an economy write.
+
+MEDIUM   AE020  Check-then-act across a yield
+  ServerScriptService/Game/calls:44
+     42 |  if data.coins < cost then return false end   <-- checked here
+     43 |  Economy:SaveAsync(player)   <-- yields here
+     44 |  data.coins -= cost
+  A second call can run during the yield and pass the same check against the old value.
+```
+
+That is real output from the vulnerable demo place in this repo
+(`tools/game-auditor/examples/vulnerable-place.rbxl`). Try it before pointing it at
+your own game.
+
+### What makes it more than a keyword search
+
+- **It parses Luau and tracks data flow.** Each finding names the exact argument,
+  the exact sink line, and the guard that was missing or insufficient. It follows
+  values into other functions and across `require`d modules.
+- **It knows what counts as validation.** `typeof` checks, range checks, allowlist
+  lookups, pattern matches, `x ~= x`. It also knows what does not: a type check on a
+  table says nothing about its fields, and a `: number` annotation is not enforced
+  at runtime.
+- **It catches the subtle ones.** The `NaN` that walks through `if qty <= 0 then
+  return end`. The double-spend when a handler yields between checking a balance and
+  debiting it. The handler that destroys whatever Instance the client hands it.
+- **It stays quiet on good code.** It was tuned against four real game codebases
+  (1,100+ scripts, 41 remote handlers) until correctly validated handlers produced
+  no findings. A 450-script project scans in about 3 seconds.
+
+`--surface` prints every remote in the game with the status of each argument.
+`--suggest` prints the validation schema to fix each one. Full docs:
+[tools/game-auditor](tools/game-auditor/).
+
+### On every pull request
+
+```yaml
+- uses: actions/checkout@v4
+- uses: maxmoneycash/roblox-security@main
+  with:
+    path: src
+```
+
+Findings show up in the Security tab and as annotations on the changed lines.
+
+---
+
+## The rest of the toolkit
+
+### Aegis: fix what the auditor finds
+
+A zero-dependency server-side Luau library. Every remote is rate-limited and
+validated **before your handler runs**, so the bugs above cannot be written by
+accident.
+
+```lua
+local Aegis = require(ReplicatedStorage.Packages.Aegis)
+local V = Aegis.Validate
+local aegis = Aegis.start({ movement = true }) -- observe-only by default
+
+aegis:guardEvent(Remotes.BuyItem, {
+    rate = { ratePerSecond = 4, burst = 6 },
+    schema = { V.string({ maxLen = 64 }), V.number({ integer = true, min = 1, max = 99 }) },
+    onFire = function(player, itemId, quantity)
+        -- itemId is a <=64-char string, quantity an int in [1,99]. Guaranteed.
+        -- Negative, NaN, 2^53, tables, wrong arity: all rejected before here.
+    end,
+})
+```
+
+It also samples movement server-side and turns anomalies into a decaying evidence
+score rather than an instant kick. 87 unit tests run without Studio. Install with
+Wally, a drag-in `.rbxm`, or Rojo: [aegis/README](aegis/README.md).
+
+### The handbook: why the findings matter
+
+Eight chapters grounded in how Roblox actually replicates and executes, so the
+fixes make sense instead of being copied on faith. Every auditor finding links to
+the chapter that explains it.
+
+| # | Chapter | In one line |
+|:-:|---|---|
+| 0 | [Threat model](docs/handbook/00-threat-model.md) | What an exploiter can and cannot do, from first principles. |
+| 1 | [Exploit taxonomy](docs/handbook/01-exploit-taxonomy.md) | Every class you will meet, mapped to its fix. |
+| 2 | [Client-server trust](docs/handbook/02-client-server-trust.md) | What may live where, and the bugs from getting it wrong. |
+| 3 | [Remote security](docs/handbook/03-remote-security.md) | Hardening the only client-to-server airlock. |
+| 4 | [Economy and duping](docs/handbook/04-economy-and-duping.md) | Where trust bugs turn into money. |
+| 5 | [Anti-cheat landscape](docs/handbook/05-anticheat-landscape.md) | Executors, Hyperion, and why client-side anti-cheat cannot work. |
+| 6 | [Detection and response](docs/handbook/06-detection-and-response.md) | Evidence, not hair-triggers. |
+| 7 | [Scams and social engineering](docs/handbook/07-scams-and-social-engineering.md) | The attacks that skip your code. |
+
+Plus a one-page [audit checklist](docs/audit-checklist.md).
+
+### How a request should flow
+
+Every finding is a place this diagram was skipped.
 
 ```mermaid
 flowchart LR
@@ -53,138 +158,34 @@ flowchart LR
 
 ---
 
-## What's inside
+## What this cannot do
 
-### 🛡️ [Aegis](aegis/) — the server-side anti-exploit toolkit
+A clean auditor report means the known patterns are absent. It is not proof that a
+game is secure: static analysis cannot see whether a given player *should* be
+allowed to do something, and it does not find handlers registered through
+networking libraries it does not recognise. The
+[limits are documented](tools/game-auditor/README.md#honest-limits) rather than
+hidden.
 
-A zero-dependency Luau library you add to your experience. It makes the secure path
-the *easy* path: every `RemoteEvent` is validated and rate-limited **before your
-handler runs**, movement is sampled server-side, and anomalies become a decaying
-evidence score — not a hair-trigger kick.
+## Scope
 
-```lua
-local Aegis = require(ReplicatedStorage.Packages.Aegis)
-local V = Aegis.Validate
-local aegis = Aegis.start({ movement = true }) -- observe-only by default
-
-aegis:guardEvent(Remotes.BuyItem, {
-    rate = { ratePerSecond = 4, burst = 6 },
-    schema = { V.string({ maxLen = 64 }), V.number({ integer = true, min = 1, max = 99 }) },
-    onFire = function(player, itemId, quantity)
-        -- itemId is a <=64-char string, quantity an int in [1,99]. Guaranteed.
-        -- Negative, NaN, 2^53, tables, wrong arity — all rejected before here.
-    end,
-})
-```
-
-**Install:** Wally, a drag-in `.rbxm`, or Rojo sync — [aegis/README](aegis/README.md).
-&nbsp;•&nbsp; **Tested:** `luau aegis/tests/spec.luau` → **87 passing unit tests**, no Studio needed.
-
-### 🔎 [game-auditor](tools/game-auditor/) — the static scanner
-
-A zero-dependency Python CLI that reads your Rojo source tree *or* a `.rbxlx` place
-file and flags the vuln classes that actually sink games — unvalidated remotes
-reaching currency, client-trusted balances, `loadstring`, backdoored
-`require(assetId)`, committed secrets, dynamic `HttpService` URLs, name-based auth,
-client network ownership. **11 rules (AE001–AE011)**, each linked to the handbook fix.
-
-```console
-$ python3 tools/game-auditor/audit.py ./src
-[CRITICAL] AE001  ServerScriptService/Shop:12
-    Server remote handler reaches a state-changing sink (currency, DataStore...)
-    with no visible argument validation. The client controls these arguments.
-    fix: docs/handbook/03-remote-security.md
-```
-
-No install, no account, nothing leaves your machine. Drops into CI (nonzero exit on
-`--fail-on high`).
-
-### 📖 [The handbook](docs/handbook/) — understand the engine, not the folklore
-
-Eight chapters grounded in Roblox's actual replication and execution model, so the
-mitigations make sense instead of being cargo-culted.
-
-| # | Chapter | In one line |
-|:-:|---|---|
-| 0 | [Threat model](docs/handbook/00-threat-model.md) | What an exploiter can and cannot do, from first principles. |
-| 1 | [Exploit taxonomy](docs/handbook/01-exploit-taxonomy.md) | Every class you'll meet, mapped to its fix. |
-| 2 | [Client–server trust](docs/handbook/02-client-server-trust.md) | What may live where, and the bugs from getting it wrong. |
-| 3 | [Remote security](docs/handbook/03-remote-security.md) | Hardening the only client→server airlock. |
-| 4 | [Economy & duping](docs/handbook/04-economy-and-duping.md) | Where trust bugs turn into money. |
-| 5 | [Anti-cheat landscape](docs/handbook/05-anticheat-landscape.md) | Executors, Hyperion/DLL injection, and honest limits. |
-| 6 | [Detection & response](docs/handbook/06-detection-and-response.md) | Evidence, not hair-triggers. |
-| 7 | [Scams & social engineering](docs/handbook/07-scams-and-social-engineering.md) | The attacks that skip your code. |
-
-Plus a one-page [**audit checklist**](docs/audit-checklist.md) — the "OWASP for Roblox games."
-
----
-
-## Why this one is different
-
-Most repos in this space are a model file and a copied magnitude check. The depth
-here is in the parts everyone else skips:
-
-- **Server authority, not client theater.** Nothing in Aegis runs where the attacker
-  can touch it. [Chapter 5](docs/handbook/05-anticheat-landscape.md) is blunt about why
-  client-side anti-cheat can't work.
-- **Honest about Hyperion.** DLL injection and anti-cheat bypass is *Roblox's* fight —
-  you can't rely on it or build it. We say so, and design around it.
-- **The bugs are in the details.** `Validate` rejects `NaN`/`inf` because a naive range
-  check passes them straight into your economy. `Detections` accumulates *decaying
-  evidence* because instant-kick trains exploiters and punishes lag. Movement
-  validation ships with the note that it's a *cost, not a wall*, and explains network
-  ownership so you know exactly what it proves.
-- **Everything is tested and runs.** 87 Luau unit tests + a tested auditor, in CI.
-
----
-
-## Quick start
-
-```sh
-git clone https://github.com/maxmoneycash/roblox-security
-cd roblox-security
-
-# 1. Audit your game's source for the common holes
-python3 tools/game-auditor/audit.py /path/to/your/rojo/src
-
-# 2. Build Aegis and drop it into Studio (ServerStorage / ReplicatedStorage)
-rojo build aegis/default.project.json -o Aegis.rbxm
-
-# 3. Read the two chapters that matter most
-open docs/handbook/00-threat-model.md docs/handbook/03-remote-security.md
-```
-
-Run Aegis in **observe-only mode** first, read your detection logs for a week, *then*
-decide what deserves a response. [Chapter 6](docs/handbook/06-detection-and-response.md)
-explains why.
-
----
-
-## Scope & ethics
-
-This project is **defensive**. It helps you secure experiences you own and understand
-how exploitation works. It does **not** build or document executors, anti-cheat
-bypasses, dupe recipes, or anything for attacking games you don't own. Full policy in
-[SECURITY.md](SECURITY.md). If you want to test offense, do it against a place you own,
-in a private server, on your own account.
+This project is defensive. It is for securing experiences you own. It does not
+contain, and will not accept, executors, anti-cheat bypasses, or tooling for
+attacking games that are not yours. See [SECURITY.md](SECURITY.md).
 
 ## Who made this
 
-I build Roblox experiences — and I built this to protect my own. `roblox-security` is
-the resource I kept looking for and couldn't find: defensive, accurate to how the
-engine really replicates and executes, and *actually tested* rather than a model file
-copied around Devforum. If it saves your game a dupe, that's the point.
+I build Roblox games, and I built this to check my own. The auditor exists because
+I wanted to see every remote in a place file and know which ones would hold up.
 
 — **Max Mohammadi**
 
 ## Contributing
 
-Issues and PRs welcome — new auditor rules, Aegis hardening, handbook corrections. Keep
-contributions defensive ([CONTRIBUTING.md](CONTRIBUTING.md)). Found a bypass in Aegis or
-the auditor? [Report it privately](SECURITY.md).
-
-If this saved your game a dupe, **★ star it** — it's how other creators find it.
+The most useful contribution is a handler the auditor gets wrong: a real bug it
+misses, or correct code it flags. Add it to `tools/game-auditor/tests/cases/` with
+the expected marker and open a PR. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-<sub>MIT © Max Mohammadi &nbsp;•&nbsp; Not affiliated with, endorsed by, or sponsored by Roblox Corporation. "Roblox" is a trademark of Roblox Corporation; used here only to describe the platform this toolkit defends.</sub>
+<sub>MIT © Max Mohammadi &nbsp;•&nbsp; Not affiliated with, endorsed by, or sponsored by Roblox Corporation. "Roblox" is a trademark of Roblox Corporation, used here only to describe the platform this toolkit works with.</sub>

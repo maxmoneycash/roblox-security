@@ -59,5 +59,5 @@
 
   <!-- signal line -->
   <circle cx="267" cy="214" r="3.5" fill="#3FB950"/>
-  <text x="279" y="219" font-family="ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,monospace" font-size="13.5" letter-spacing="0.2"><tspan fill="#8FA1C4">87 tests passing</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">server-authority</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">zero-dependency</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">MIT</tspan></text>
+  <text x="279" y="219" font-family="ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,monospace" font-size="13.5" letter-spacing="0.2"><tspan fill="#8FA1C4">142 tests passing</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">server-authority</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">zero-dependency</tspan><tspan fill="#45546F">   ·   </tspan><tspan fill="#8FA1C4">MIT</tspan></text>
 </svg>

@@ -5,14 +5,13 @@ are authorized to inspect** (see [SECURITY.md](../SECURITY.md)).
 
 ## [game-auditor](game-auditor/)
 
-A zero-dependency Python static auditor. Scans a Rojo source tree or an `.rbxlx`
-place for the common vulnerability classes (unvalidated remotes reaching currency,
-client-trusted balances, `loadstring`, `require`-by-asset-ID, committed secrets)
-and links each finding to the handbook. CI-ready. See
+A static security auditor that reads a `.rbxl`/`.rbxlx` place or a Rojo folder,
+finds every remote handler, and follows each client-controlled argument to what it
+reaches. Zero dependencies, offline, CI-ready (SARIF + a GitHub Action). See
 [game-auditor/README.md](game-auditor/README.md).
 
 ```sh
-python3 tools/game-auditor/audit.py /path/to/your/src
+python3 tools/game-auditor/audit.py MyGame.rbxl --surface
 ```
 
 ## Forensics: roblox-extractor

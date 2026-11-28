@@ -1,0 +1,10 @@
+{
+	"name": "VulnerablePlace",
+	"tree": {
+		"$className": "DataModel",
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Game": { "$path": "cases" }
+		}
+	}
+}

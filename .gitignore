@@ -7,8 +7,8 @@
 *.rbxlx.lock
 
 # ...but the auditor's test fixtures are source, not build output.
-!tools/game-auditor/examples/*.rbxlx
-!tools/game-auditor/examples/*.rbxmx
+!tools/game-auditor/examples/*.rbxl
+!tools/game-auditor/tests/fixtures/*.rbxlx
 
 # Wally
 /Packages

@@ -14,9 +14,12 @@ yes, it doesn't belong here.
 
 ## Good contributions
 
-- **New `game-auditor` rules.** The highest-leverage contribution. A good rule has:
-  a real failure scenario, a fixture in `tools/game-auditor/examples/`, a severity,
-  and a `fix:` link into the handbook. Add an assertion to `test_audit.py`.
+- **Auditor accuracy.** The highest-leverage contribution. Found a real bug it
+  misses, or correct code it flags? Add the smallest handler that shows it to
+  `tools/game-auditor/tests/cases/`, mark the line that should be reported with
+  `--> AE001` (or leave it unmarked if it should stay silent), and fix the engine
+  until `tests/run_cases.py` passes. New rules need the same: a case file, a real
+  failure scenario, and a handbook link.
 - **Aegis hardening.** Found a validation bypass, a limiter desync, or a leak? A
   failing test in `aegis/tests/spec.luau` plus the fix is ideal.
 - **Handbook corrections.** Engine behavior changes. If something here is out of
@@ -29,7 +32,8 @@ yes, it doesn't belong here.
 luau aegis/tests/spec.luau
 
 # Auditor tests
-python3 tools/game-auditor/test_audit.py
+python3 tools/game-auditor/tests/run_cases.py
+python3 tools/game-auditor/tests/test_inputs.py
 
 # Build the library (needs Rojo: https://rojo.space)
 rojo build aegis/default.project.json -o Aegis.rbxm

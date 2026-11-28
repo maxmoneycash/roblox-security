@@ -15,8 +15,14 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: game-auditor tests
-        run: python3 tools/game-auditor/test_audit.py
+      - name: game-auditor regression cases
+        run: python3 tools/game-auditor/tests/run_cases.py
+
+      - name: game-auditor input and CLI tests
+        run: python3 tools/game-auditor/tests/test_inputs.py
+
+      - name: game-auditor compiles
+        run: python3 -m compileall -q tools/game-auditor
 
       # Luau CLI from the official release — runs the dependency-free Aegis tests
       # with no Roblox install required.
